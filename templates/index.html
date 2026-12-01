@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hariri academy - Tronc Commun - 1ère Bac - 2ème Bac</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo"><img src="/static/logo.jpg" alt="Hariri academy" class="logo-img">HARIRI ACADEMY <span>Plateforme de Réussite</span></div>
+    <nav>
+      <button onclick="showLevel('tronc')" id="btn-tronc" class="active">Tronc Commun</button>
+      <button onclick="showLevel('1ere')" id="btn-1ere">1ère Bac</button>
+      <button onclick="showLevel('2eme')" id="btn-2eme">2ème Bac</button>
+    </nav>
+  </div>
+</header>
+<div class="hero">
+  <div class="hero-text">
+    <h1>Tous les cours du Lycée en un seul endroit 🇲🇦</h1>
+    <p>Clique sur une filière → puis sur une matière → puis sur un cours pour voir son contenu</p>
+    <div class="stats">
+      <div class="stat">📚 Tronc Commun : 7 Troncs</div>
+      <div class="stat">🎓 1ère Bac : Filières complètes</div>
+      <div class="stat">🏆 2ème Bac : Filières complètes</div>
+    </div>
+  </div>
+</div>
+<div class="wrap">
+  <input class="search" id="search" oninput="filterCards()" placeholder="Rechercher une filière / matière / cours ...">
+  <div id="content"></div>
+</div>
+<div class="footer">Hariri academy ©️ 2026</div>
+<script>
+let DATA = {};
+let currentLevel='tronc', currentFiliere=null;
+async function showLevel(level){
+  currentLevel=level; currentFiliere=null;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('btn-'+level).classList.add('active');
+  document.getElementById('search').value='';
+  let res = await fetch(`/api/${level}`);
+  DATA[currentLevel] = await res.json();
+  renderList();
+}
+function renderList(){
+  const list = DATA[currentLevel];
+  let html='<div class="grid">';
+  list.forEach((f,i)=>{
+    const count = f.matieres.length ? f.matieres.length+' Matières' : 'Titres seulement';
+    const badge = f.matieres.length ? '<span class="badge">Complet</span>' : '<span class="badge orange">Bientôt</span>';
+    html+=`<div class="card" onclick="openFiliere(${i})"><h3>${f.nom}</h3><p>${f.desc}</p><div>${badge} • ${count}</div></div>`;
+  });
+  html+='</div>';
+  document.getElementById('content').innerHTML=html;
+}
+function openFiliere(i){
+  currentFiliere = DATA[currentLevel][i];
+  let html=`<div class="section"><button class="back" onclick="renderList()">← Retour</button><h2>${currentFiliere.nom}</h2><p style="color:#64748b;margin:8px 0 16px">${currentFiliere.desc}</p>`;
+  if(!currentFiliere.matieres.length){
+    html+=`<div class="coming">Les cours de cette filière seront ajoutés bientôt.</div></div>`;
+    document.getElementById('content').innerHTML=html; return;
+  }
+  currentFiliere.matieres.forEach(m=>{
+    html+=`<div class="lesson"><b>${m.nom}</b><br><span>${m.cours.map(c=>`• ${c}`).join('<br>')}</span></div>`;
+  });
+  html+='</div>';
+  document.getElementById('content').innerHTML=html;
+}
+async function filterCards(){
+  const q=document.getElementById('search').value.toLowerCase().trim();
+  if(!q){ renderList(); return; }
+  let res = await fetch(`/api/search/${currentLevel}/${q}`);
+  let list = await res.json();
+  let html='<div class="grid">';
+  list.forEach((f)=>{
+    let i = DATA[currentLevel].findIndex(x=>x.nom===f.nom);
+    html+=`<div class="card" onclick="openFiliere(${i})"><h3>${f.nom}</h3><p>${f.desc}</p></div>`;
+  });
+  html+='</div>';
+  document.getElementById('content').innerHTML=html;
+}
+showLevel('tronc');
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/static/sw.js'); }
+</script>
+</body>
+</html>
